@@ -1,0 +1,124 @@
+# Network Connector - Project Memory
+
+> Copy this file to `CLAUDE.md` and replace the placeholders with your own context.
+> Claude Code reads `CLAUDE.md` automatically when working in this directory.
+
+## About me
+
+- I run [Business 1] and [Business 2] (short description of what each does).
+- I'm active in [a few founder/operator/industry communities].
+- My network skews toward [target persona — CFOs, founders, ops leaders, etc.].
+
+## Network Connector Philosophy
+
+- **Being in the same network IS the connection.** Shared group membership (WhatsApp, Slack, community) is enough social context to reach out and offer help. You do NOT need a direct personal relationship to make an intro or be helpful.
+- Goal 1: Be the connector — match people's needs with others who can help. Create value.
+- Goal 2: Build goodwill.
+- Goal 3: Spot relevant opportunities for my businesses.
+- **Double opt-in intros**: Always message both sides separately before connecting them. Never share contact info without permission.
+
+## Priority businesses (used for relevance scoring)
+
+When the scanner finds a need or offer, it scores relevance against these:
+
+- **[Business 1]**: keywords/categories that signal a direct fit (e.g. billing, AR, invoicing)
+- **[Business 2]**: keywords/categories (e.g. workflow automation, AI for finance)
+- **[Business 3]**: keywords/categories
+- **[Business 4 / partnership]**: keywords/categories
+
+Edit these in `~/.claude/skills/rescan/SKILL.md` so Claude knows what to flag as `High` vs `Low`.
+
+## Groups & Networks
+
+WhatsApp groups I'm active in (these are the ones the scanner checks):
+
+- [Community 1] — short description, any privacy notes
+- [Community 2]
+- [Community 3]
+
+If a community is private and shouldn't be referenced when matching strangers, note it here so Claude doesn't suggest sharing event links / Zoom invites publicly.
+
+## Key files
+
+- `network-results.json` — scan results (JSON array, source of truth for the CRM)
+- `scan-network.sh` — cron runner (runs the 3-step pipeline)
+- `scan-network.md` — scanner prompt
+- `merge-scan-results.py` — extracts JSON from scan log, dedups, merges
+- `sync-to-obsidian.py` — bidirectional JSON ↔ Obsidian sync
+- `whatsapp-bridge/store/messages.db` — WhatsApp message history (from lharries/whatsapp-mcp)
+- `whatsapp-bridge/store/whatsapp.db` — WhatsApp contacts
+
+## Obsidian Vault
+
+- **Location**: `~/Obsidian/obsidian-vault/` (or wherever yours lives — set `OBSIDIAN_PEOPLE_PATH` env var if different)
+- **People folder**: `70-People/` — one markdown file per person
+- **CRM hub** (optional): `20-MyArea/CRM Network Connector.md` — overview with quick links
+
+## Obsidian Person Schema (70-People/ frontmatter)
+
+```yaml
+---
+title: "Person Name - Company or Group"
+type: person
+status: active
+company: "Company Name"
+role: "Short role description"
+email: "if known"
+phone: "if known"
+tags:
+  - type/person
+  - topic/sales        # if relevant lead
+  - topic/finance      # if finance/accounting related
+  - topic/hiring       # if hiring/job related
+crm_category: "Hiring | Service Needed | Partnership | Intro Request | Lead / Prospect | Vendor Search | Software/Tools | Legal/Compliance | Funding | Available for Work | New OG Member"
+crm_status: "New | Reached Out | Connected | Matched | Not Relevant | Expired"
+crm_type: "Need | Offer | Both"
+crm_source_group: "group name"
+crm_relevance: "High | Medium | Low | None"
+crm_date_posted: "YYYY-MM-DD"
+created: YYYY-MM-DD
+updated: YYYY-MM-DD
+---
+```
+
+## JSON Entry Schema
+
+Each entry in `network-results.json` has:
+
+```json
+{
+  "type": "Need | Offer | Both",
+  "need": "description",
+  "offer": "description",
+  "who": "Real Name (Company)",
+  "person_id": "raw WhatsApp JID — stable unique identifier",
+  "contact": "email or phone/JID",
+  "person_role": "short role description",
+  "source_group": "group name",
+  "category": "one of 11 categories",
+  "relevance": "High | Medium | Low | None",
+  "relevance_notes": "brief context",
+  "relationship": "Unknown",
+  "status": "New",
+  "date_posted": "ISO date",
+  "follow_up_date": "ISO date or empty",
+  "notes": "context",
+  "potential_match": "match description or empty",
+  "is_new": true,
+  "obsidian_file": "Person Name.md — set after sync"
+}
+```
+
+## Workflow
+
+1. **On demand**: say `rescan` in Claude Code → the rescan skill runs the full pipeline.
+2. **Daily 9 PM cron**: `scan-network.sh` runs the same pipeline unattended.
+3. **Manual CRM work** (in Obsidian): update `crm_status` / `crm_relationship` in person frontmatter — these sync back to JSON on next run.
+
+## Architecture Notes
+
+- **Scanner uses direct SQLite** — queries `messages.db` and `whatsapp.db` directly. No MCP server call needed for scanning.
+- **Scanner-authoritative fields**: who, contact, need, offer, type, category, source_group, date_posted, relevance, relevance_notes
+- **Obsidian-authoritative fields** (you edit, scanner respects): crm_status, crm_relationship
+- **Dedup**: person + source_group + first 50 chars of need/offer
+- **Stale expiry**: New entries older than 30 days → Expired

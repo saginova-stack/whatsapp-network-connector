@@ -1,0 +1,25 @@
+# Real data — never commit
+network-results.json
+*.db
+*.db-shm
+*.db-wal
+.env
+
+# Logs and scratch
+logs/
+*.log
+/tmp/scan-output.log
+
+# Bridge runtime
+whatsapp-bridge/
+whatsapp-mcp-server/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+
+# Personal CLAUDE.md (use CLAUDE.md.example as the shareable template)
+CLAUDE.md
